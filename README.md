@@ -1,71 +1,62 @@
-# Currency Exchange Rate Tracker
+# Currency Tracker — CI/CD Pipeline
 
-Spring Boot REST API that automatically fetches and caches live currency exchange rates every hour.
+## Project Description
 
-**Specialty:** Backend Engineering (Java / Spring Boot)
+A backend application built with **Spring Boot (Java 17 + Gradle)** that provides currency conversion functionality. This project includes a GitHub Actions pipeline demonstrating CI/CD practices.
 
----
+## Pipeline Overview
 
-## CI/CD Pipeline
-
-### How it works
-
-| Job | Trigger | What it does |
-|---|---|---|
-| `Build_Test` | `pull_request` → main | Build, run tests, upload test report + JAR as artifacts |
-| `Build_Deploy` | `push` → main | Build final JAR, package into `dist/`, simulate deployment |
+The pipeline is defined in `.github/workflows/pipeline.yml` and contains two jobs:
 
 ### CI — Build_Test
 
-Runs on every pull request to `main`. Validates that the code compiles and all tests pass before merging.
+**Trigger:** `pull_request` to `main`
 
-Steps:
-1. Checkout code
-2. Set up JDK 17
-3. Build project (`./gradlew build`)
-4. Run tests (`./gradlew test`)
-5. Upload test HTML report as artifact
-6. Upload compiled JAR as artifact
+This job runs automatically when a Pull Request is opened. It performs the following steps:
 
-### CD — Build_Deploy
+1. **Checkout** — clones the repository
+2. **Set up JDK 17** — installs Java with Gradle caching for faster builds
+3. **Build project** — compiles the source code using `./gradlew build`
+4. **Run tests** — executes unit tests using `./gradlew test`
+5. **Upload test report** — saves HTML test report as an artifact (available even if tests fail)
+6. **Upload JAR** — saves the built JAR file as an artifact
 
-Runs only when code is pushed (merged) to `main`. Simulates a production deployment.
+**Purpose:** Validate that new code compiles correctly and all tests pass before merging.
 
-Steps:
-1. Checkout code
-2. Build final JAR (`./gradlew bootJar`)
-3. Package into `dist/` folder with `release-info.txt` (commit, branch, author, timestamp)
-4. Simulate deployment — prints step-by-step deployment logs with health check
-5. Upload `dist/` as release artifact
+### CD — Build & Deploy
 
----
+**Trigger:** `push` to `main` (e.g., after merging a PR)
 
-## REST API — 4 Endpoints
+This job runs automatically when code is pushed to the main branch. It performs the following steps:
 
-| Method | URL | Description |
-|---|---|---|
-| GET | `/api/rates` | All exchange rates (base: USD) |
-| GET | `/api/rates/{currency}` | Rate for a specific currency |
-| GET | `/api/rates/convert?from=USD&to=AZN&amount=100` | Currency conversion |
-| GET | `/api/rates/last-updated` | Timestamp of last cache refresh |
+1. **Checkout** — clones the repository
+2. **Set up JDK 17** — installs Java with Gradle caching
+3. **Build final JAR** — creates a production-ready JAR using `./gradlew bootJar`
+4. **Package release** — copies JAR to `dist/` folder and generates `release-info.txt` with build metadata (timestamp, commit SHA, branch, author)
+5. **Simulate deployment** — prints deployment logs imitating a real server deployment (stop old instance → upload → start new instance → health check)
+6. **Upload release package** — saves the `dist/` folder as a downloadable artifact
 
----
+**Purpose:** Build the final artifact and simulate a deployment process.
 
-## Key Technical Idea
+## Artifacts
 
-**Scheduled in-memory caching** — the service fetches live rates from [open.er-api.com](https://open.er-api.com) on startup and refreshes every hour via `@Scheduled`. All API requests are served from an `AtomicReference` cache with zero external latency per request.
+| Artifact | Job | Description |
+|----------|-----|-------------|
+| `test-report` | CI | HTML test results from JUnit |
+| `app-jar` | CI | Compiled JAR from build |
+| `release-package` | CD | Final JAR + release metadata in `dist/` |
 
----
+## Tech Stack
 
-## Run locally
+- **Language:** Java 17
+- **Framework:** Spring Boot
+- **Build Tool:** Gradle
+- **CI/CD:** GitHub Actions
 
-```bash
-./gradlew bootRun
-```
-
-## Run with Docker
+## How to Run Locally
 
 ```bash
-docker build -t currency-tracker .
-docker run -p 8080:8080 currency-tracker
+./gradlew build
+./gradlew test
+./gradlew bootJar
 ```
