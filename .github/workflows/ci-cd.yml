@@ -1,0 +1,111 @@
+name: Currency Tracker — CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  Build_Test:
+    name: CI — Build & Test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build project
+        run: ./gradlew build -x test --no-daemon
+
+      - name: Run tests
+        run: ./gradlew test --no-daemon
+
+      - name: Upload test report as artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: build/reports/tests/test/
+
+      - name: Upload JAR as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-jar
+          path: build/libs/*.jar
+
+  Build_Deploy:
+    name: CD — Build & Deploy
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build final JAR
+        run: ./gradlew bootJar --no-daemon
+
+      - name: Package release into dist/
+        run: |
+          mkdir -p dist
+          cp build/libs/*.jar dist/currency-tracker.jar
+          echo "Build: $(date '+%Y-%m-%d %H:%M:%S')" >> dist/release-info.txt
+          echo "Commit: ${{ github.sha }}" >> dist/release-info.txt
+          echo "Branch: ${{ github.ref_name }}" >> dist/release-info.txt
+          echo "Author: ${{ github.actor }}" >> dist/release-info.txt
+
+      - name: Simulate deployment
+        run: |
+          echo "======================================"
+          echo "  DEPLOYING Currency Tracker Service  "
+          echo "======================================"
+          echo ""
+          echo "[1/4] Stopping old instance..."
+          sleep 1
+          echo "      Old instance stopped."
+          echo ""
+          echo "[2/4] Uploading new build to server..."
+          sleep 1
+          echo "      Uploaded: dist/currency-tracker.jar"
+          echo ""
+          echo "[3/4] Starting new instance..."
+          sleep 1
+          echo "      java -jar currency-tracker.jar --server.port=8080"
+          echo "      Service started on port 8080."
+          echo ""
+          echo "[4/4] Health check..."
+          sleep 1
+          echo "      GET /actuator/health -> {status: UP}"
+          echo ""
+          echo "======================================"
+          echo "  DEPLOYMENT SUCCESSFUL"
+          echo "  Version: ${{ github.sha }}"
+          echo "======================================"
+
+      - name: Upload release package as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: dist/
